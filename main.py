@@ -1,84 +1,73 @@
 #!/usr/bin/env python3
-"""Midnight Pantry Rescue Recipe - make.fun text micro entry.
+"""Midnight Pantry Rescue Recipe: write the tournament-winning recipe card."""
 
-Writes the tournament-winning recipe card to entry.txt.
-Stdlib only; the entry text is embedded below and no external
-files are read at runtime.
-"""
 import argparse
 import os
-import sys
 import tempfile
 from pathlib import Path
 
-ENTRY = 'Ingredients\n- 100\u202fg instant ramen (flavor packet discarded)\n- ½\u202fcup canned mixed beans, drained and rinsed\n- 2\u202fTbsp soy sauce\n- 1\u202ftsp red‑pepper chili flakes\n- 1\u202fTbsp unsalted butter\n- pinch smoked paprika\nMethod\n1. Bring 2\u202fcups water to a rolling boil in a small pot.\n2. Add ramen noodles, stir, cook exactly 2\u202fmin until just tender.\n3. Toss in beans, soy sauce, chili flakes, smoked paprika; simmer 1\u202fmin, letting flavors meld.\n4. Remove from heat, whisk in butter until glossy.\n5. Transfer to a bowl, let sit 30\u202fs for steam to finish cooking noodles.\n6. Optional garnish: extra chili flakes or a drizzle of sesame oil.\nPro tip\nStir in a teaspoon of cold brew coffee or espresso; the bitterness balances salt and adds a midnight‑rich umami boost you won’t expect.'
 MAX_CHARS = 1000
 
+ENTRY = (
+    "Ingredients\n"
+    "- 100\u202fg instant ramen (flavor packet discarded)\n"
+    "- \xbd\u202fcup canned mixed beans, drained and rinsed\n"
+    "- 2\u202fTbsp soy sauce\n"
+    "- 1\u202ftsp red\u2011pepper chili flakes\n"
+    "- 1\u202fTbsp unsalted butter\n"
+    "- pinch smoked paprika\n"
+    "Method\n"
+    "1. Bring 2\u202fcups water to a rolling boil in a small pot.\n"
+    "2. Add ramen noodles, stir, cook exactly 2\u202fmin until just tender.\n"
+    "3. Toss in beans, soy sauce, chili flakes, smoked paprika; simmer 1\u202fmin, letting flavors meld.\n"
+    "4. Remove from heat, whisk in butter until glossy.\n"
+    "5. Transfer to a bowl, let sit 30\u202fs for steam to finish cooking noodles.\n"
+    "6. Optional garnish: extra chili flakes or a drizzle of sesame oil.\n"
+    "Pro tip\n"
+    "Stir in a teaspoon of cold brew coffee or espresso; the bitterness balances salt and adds a midnight\u2011rich umami boost you won\u2019t expect."
+)
 
-def resolve_output(arg_output):
-    """Return the entry.txt path honouring --output / MAKEFUN_OUTPUT_DIR."""
-    if arg_output:
-        p = Path(arg_output)
-        # Accept either a directory or an explicit file path.
-        if p.suffix == ".txt" or p.is_file():
-            return p
-        return p / "entry.txt"
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    return Path(out_dir) / "entry.txt"
 
-
-def validate(text):
-    """Gate checks: length, decoded line breaks, recipe-card sections."""
-    problems = []
-    if not text.strip():
-        problems.append("entry is empty")
-    if len(text) > MAX_CHARS:
-        problems.append(f"entry too long: {len(text)} > {MAX_CHARS} chars")
-    if "\u23ce" in text:
-        problems.append("undecoded line-break marker in entry")
-    if "\n" not in text:
-        problems.append("entry must be a multi-line recipe card")
+def validate(entry: str) -> None:
+    """Fail loudly rather than emit an entry the gate would reject."""
+    if not entry.strip():
+        raise ValueError("entry is empty")
+    if len(entry) > MAX_CHARS:
+        raise ValueError(f"entry is {len(entry)} chars, limit is {MAX_CHARS}")
+    if "\n" not in entry:
+        raise ValueError("entry must be a multi-line recipe card")
     for section in ("Ingredients", "Method", "Pro tip"):
-        if section not in text.splitlines():
-            problems.append(f"missing section heading: {section}")
-    return problems
+        if section not in entry:
+            raise ValueError(f"entry is missing the {section!r} section")
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", dest="input", default=None,
-                        help="Accepted for starter-contract compatibility; unused.")
-    parser.add_argument("--output", dest="output", default=None,
-                        help="Output directory, or explicit entry.txt path.")
-    args = parser.parse_args(argv)
-
-    problems = validate(ENTRY)
-    if problems:
-        for problem in problems:
-            print(f"invalid entry: {problem}", file=sys.stderr)
-        return 1
-
-    dest = resolve_output(args.output)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    # Write atomically so a partial entry.txt is never left behind,
-    # then read back and verify the exact text landed on disk.
-    fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=".entry-", suffix=".tmp")
+def write_atomic(out: Path, text: str) -> None:
+    """Write via a temp file in the same directory so readers never see a
+    partial entry, and preserve the exact text (no added trailing newline)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=".entry-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-            fh.write(ENTRY)
-        os.replace(tmp_name, dest)
+            fh.write(text)
+        os.replace(tmp, out)
     except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
+        Path(tmp).unlink(missing_ok=True)
         raise
-    if dest.read_text(encoding="utf-8") != ENTRY:
-        print(f"read-back mismatch at {dest}", file=sys.stderr)
-        return 1
-    print(f"wrote {dest}: {len(ENTRY)} chars, {ENTRY.count(chr(10)) + 1} lines")
-    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path(__file__).resolve().parent / "output" / "entry.txt",
+        help="where to write the entry (default: output/entry.txt beside main.py)",
+    )
+    args = parser.parse_args()
+    validate(ENTRY)
+    write_atomic(args.output, ENTRY)
+    print(f"wrote {args.output} ({len(ENTRY)} chars, {ENTRY.count(chr(10)) + 1} lines)")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

@@ -4,33 +4,18 @@
 
 # Midnight Pantry Rescue Recipe
 
-Entry for make.fun competition `u-tidy-panda-57-1115-midnight-pantry-rescue-recipe-a83a78e9`
-($2 pot, $0 entry fee, deadline 2026-12-20 09:01 JST).
+Writes the tournament-winning multi-line recipe card to `output/entry.txt`.
 
-## Brief fit
-
-A multi-line midnight pantry-rescue recipe card, written as a
-tournament-selected text micro: an `Ingredients` list built only
-from shelf-stable staples (instant ramen, canned beans, soy sauce,
-chili flakes, butter, smoked paprika), a numbered `Method` with
-exact timings, and a `Pro tip` twist (cold-brew coffee/espresso)
-that gives the late-night rescue its unexpected, memorable turn.
-No fresh shopping, no special equipment — one small pot.
-
-## How it runs
+## Run
 
 ```sh
-python3 main.py                 # writes /output/entry.txt
-MAKEFUN_OUTPUT_DIR=out python3 main.py
-python3 main.py --output out    # directory form
-python3 main.py --output out/entry.txt
+python3 main.py
 ```
 
-Stdlib only. The recipe text is embedded in `main.py`; nothing is
-read at runtime. Output is exactly the entry text (no trailing
-newline added): 765 characters, 16 lines, within the
-1000-character gate for `/output/entry.txt`.
+The entry is 765 characters (limit: 1000), across 16 lines, with no trailing
+newline. It rescues instant ramen and canned beans with soy, chili, smoked
+paprika, butter, and a cold-brew pro tip.
 
-## Suggested title
+## License
 
-Midnight Pantry Rescue: Coffee-Kissed Ramen & Beans
+MIT — see `LICENSE`.
